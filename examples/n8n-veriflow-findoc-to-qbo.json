@@ -1,0 +1,187 @@
+{
+  "name": "VeriFlow FinDoc Zero-Hallucination Statement to QuickBooks (.QBO) & Audit Gate",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "veriflow-statement-ingest",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Inbound Statement Text Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.veriflowstudio.com/v1/fin/parse",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + ($env.VERIFLOW_API_KEY || '') }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"statementText\": {{ JSON.stringify($json.statementText || '') }},\n  \"defaultCurrency\": {{ JSON.stringify($json.currency || 'USD') }},\n  \"exportFormats\": [\"standard_csv\", \"qbo\", \"quickbooks_csv\"]\n}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "VeriFlow Verified FinDoc Parse & Math Audit",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-math-verified",
+              "leftValue": "={{ $json.document.mathCheck.verified }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "name": "Balance Math 100% Verified?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [800, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "out-status",
+              "name": "status",
+              "value": "READY_FOR_ACCOUNTING_IMPORT",
+              "type": "string"
+            },
+            {
+              "id": "out-formula",
+              "name": "reconciliationProof",
+              "value": "={{ $json.document.mathCheck.formulaSummary }}",
+              "type": "string"
+            },
+            {
+              "id": "out-qbo",
+              "name": "qboPayload",
+              "value": "={{ $json.exports.qbo || $json.exports.standard_csv }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "name": "Emit Verified QuickBooks Ledger",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1080, 200]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "alert-status",
+              "name": "status",
+              "value": "HOLD_FOR_DISCREPANCY_REVIEW",
+              "type": "string"
+            },
+            {
+              "id": "alert-discrepancy",
+              "name": "discrepancyCents",
+              "value": "={{ $json.document.mathCheck.discrepancyCents }}",
+              "type": "number"
+            },
+            {
+              "id": "alert-summary",
+              "name": "formulaSummary",
+              "value": "={{ $json.document.mathCheck.formulaSummary }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "name": "Flag Discrepancy for Human Bookkeeper",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1080, 420]
+    }
+  ],
+  "connections": {
+    "Inbound Statement Text Webhook": {
+      "main": [
+        [
+          {
+            "node": "VeriFlow Verified FinDoc Parse & Math Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VeriFlow Verified FinDoc Parse & Math Audit": {
+      "main": [
+        [
+          {
+            "node": "Balance Math 100% Verified?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Balance Math 100% Verified?": {
+      "main": [
+        [
+          {
+            "node": "Emit Verified QuickBooks Ledger",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Flag Discrepancy for Human Bookkeeper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

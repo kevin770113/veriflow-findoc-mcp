@@ -1,0 +1,26 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.veriflowstudio/verified-findoc-mcp",
+  "title": "VeriFlow Verified FinDoc Statement & Invoice Parser",
+  "description": "Zero-retention bank statement & invoice parser with cent-level balance math audit & QBO/OFX export.",
+  "version": "2.0.1",
+  "websiteUrl": "https://veriflowstudio.com/pricing#api",
+  "icons": [
+    {
+      "src": "https://veriflowstudio.com/icon-128.png",
+      "mimeType": "image/png",
+      "sizes": ["128x128"]
+    },
+    {
+      "src": "https://veriflowstudio.com/favicon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": ["any"]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://api.veriflowstudio.com/mcp"
+    }
+  ]
+}

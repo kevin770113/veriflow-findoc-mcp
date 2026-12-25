@@ -1,0 +1,210 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "VeriFlow Verified FinDoc API & MCP Server",
+    "version": "2.0.0",
+    "description": "Zero-retention deterministic bank statement, credit card bill & invoice parser with cent-level mathematical balance verification and QuickBooks (.QBO), Xero (.OFX) & CSV exports. Free preview runs 100% deterministic rules (0 LLM tokens); unlock unlimited rows and .QBO/.OFX exports with a Polar VFAPI Bearer key ($15/mo Starter or $39/mo Pro).",
+    "contact": {
+      "name": "VeriFlow Studio Automated Support",
+      "url": "https://veriflowstudio.com/pricing",
+      "email": "support@veriflowstudio.com"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://api.veriflowstudio.com",
+      "description": "VeriFlow Global Edge API & Remote MCP Server"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Polar License Key prefixed with VFAPI-... or VFPRO-..."
+      }
+    }
+  },
+  "paths": {
+    "/v1/fin/parse": {
+      "post": {
+        "operationId": "parseAndVerifyFinancialDocument",
+        "summary": "Parse statement/invoice text & verify balance math + export QBO/OFX/CSV",
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "statementText"
+                ],
+                "properties": {
+                  "statementText": {
+                    "type": "string",
+                    "description": "Plain text extracted from a digital PDF statement or invoice."
+                  },
+                  "defaultCurrency": {
+                    "type": "string",
+                    "example": "USD"
+                  },
+                  "dateFormat": {
+                    "type": "string",
+                    "enum": [
+                      "ISO",
+                      "US",
+                      "SLASH"
+                    ],
+                    "default": "ISO"
+                  },
+                  "exportFormats": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "standard_csv",
+                        "sheets_tsv",
+                        "qbo",
+                        "ofx",
+                        "quickbooks_csv",
+                        "xero_csv",
+                        "json"
+                      ]
+                    },
+                    "default": [
+                      "standard_csv"
+                    ]
+                  },
+                  "bankInfo": {
+                    "type": "object",
+                    "properties": {
+                      "bankId": {
+                        "type": "string",
+                        "example": "021000021"
+                      },
+                      "acctId": {
+                        "type": "string",
+                        "example": "9921"
+                      },
+                      "acctType": {
+                        "type": "string",
+                        "enum": [
+                          "CHECKING",
+                          "CREDITLINE"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Normalized transactions, mathematical balance verification proof, and requested accounting exports."
+          },
+          "400": {
+            "description": "Validation error when statementText/pdfItems is missing."
+          }
+        }
+      }
+    },
+    "/v1/fin/verify-math": {
+      "post": {
+        "operationId": "verifyStatementBalanceMath",
+        "summary": "Audit extracted transactions against declared starting/ending balances down to $0.01",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "transactions"
+                ],
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "default": "USD"
+                  },
+                  "startingBalanceCents": {
+                    "type": "integer",
+                    "example": 100000
+                  },
+                  "endingBalanceCents": {
+                    "type": "integer",
+                    "example": 115000
+                  },
+                  "transactions": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "date",
+                        "description"
+                      ],
+                      "properties": {
+                        "date": {
+                          "type": "string",
+                          "example": "2026-12-01"
+                        },
+                        "description": {
+                          "type": "string",
+                          "example": "STRIPE PAYOUT"
+                        },
+                        "debitCents": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "creditCents": {
+                          "type": "integer",
+                          "example": 15000
+                        },
+                        "runningBalanceCents": {
+                          "type": "integer",
+                          "example": 115000
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Deterministic math verification badge, formula summary, and cent discrepancy."
+          }
+        }
+      }
+    },
+    "/mcp": {
+      "post": {
+        "operationId": "mcpJsonRpcStreamableHttp",
+        "summary": "Model Context Protocol (MCP) Streamable HTTP JSON-RPC 2.0 Endpoint",
+        "responses": {
+          "200": {
+            "description": "JSON-RPC 2.0 MCP response for initialize, tools/list, and tools/call."
+          }
+        }
+      },
+      "get": {
+        "operationId": "mcpDiscoveryCard",
+        "summary": "MCP Server Discovery Card & Tool Metadata",
+        "responses": {
+          "200": {
+            "description": "MCP server metadata and tool schemas."
+          }
+        }
+      }
+    }
+  }
+}
