@@ -6,13 +6,28 @@
 [![Apify Store](https://img.shields.io/badge/Apify_Store-Verified_FinDoc_MCP-ea580c)](https://apify.com/veriflow/verified-findoc-api-mcp)
 [![License: MIT](https://img.shields.io/badge/Docs_%26_Schemas-MIT-64748b.svg)](./LICENSE)
 
-**Remote Streamable-HTTP Model Context Protocol (MCP) server & REST API** for deterministic bank statement, credit card bill, and B2B invoice parsing with **cent-level mathematical balance verification** (`Opening + Credits - Debits == Closing`) and ready-to-import **QuickBooks Web Connect (`.QBO`)**, **Xero / Money (`.OFX`)**, and **CSV/TSV** ledger exports.
+**Remote Streamable-HTTP Model Context Protocol (MCP) server & REST API** for deterministic bank statement, credit card bill, and B2B invoice parsing with **cent-level mathematical balance verification** (`Opening + Credits - Debits == Closing`), ready-to-import **QuickBooks Web Connect (`.QBO`)** & **Xero (`.OFX`)** exports, and deterministic **Schema.org Product JSON-LD / AI-Shopping SEO auditing**.
 
-- **Remote MCP Endpoint (Streamable HTTP)**: `https://api.veriflowstudio.com/mcp`
+- **Remote MCP Endpoint (Streamable HTTP)**: `https://api.veriflowstudio.com/mcp` *(4 deterministic tools · 3 workflow prompts · 2 reference resources)*
 - **OpenAPI 3.0 Specification**: [`openapi.json`](./openapi.json) (`https://api.veriflowstudio.com/openapi.json`)
+- **AI / LLM Discovery Index**: [`llms.txt`](https://veriflowstudio.com/llms.txt) · [`llms-full.txt`](https://veriflowstudio.com/llms-full.txt)
 - **Official MCP Server Manifest**: [`server.json`](./server.json)
 - **Data Retention**: **Zero-retention** stateless edge execution — financial text is processed ephemerally in RAM and never stored or used for model training.
-- **Free Tier**: Instant unauthenticated deterministic preview (`standard_csv` / `sheets_tsv` + full cent-math verification proof, **0 LLM tokens**). Unlock unlimited rows and `.QBO` / `.OFX` / QuickBooks & Xero CSV exports via an HTTP `Authorization: Bearer VFAPI-...` key ([API Pricing & Keys](https://veriflowstudio.com/pricing#api)).
+
+---
+
+## Free Preview vs. Full Ledger Unlock (`VFAPI` / `$19` 30-Day Pass)
+
+You can connect to `https://api.veriflowstudio.com/mcp` **immediately with zero signup or API key**. When you need unlimited rows per statement, `.QBO` / `.OFX` exports, or 12-month batch reconciliation, pass an `Authorization: Bearer <KEY>` header:
+
+| Tier | Auth Header | Row & Format Access | Price & Instant Key Delivery |
+| :--- | :--- | :--- | :--- |
+| **Free Deterministic Preview** | *None required* | Up to **15 rows/doc**, `standard_csv` & `sheets_tsv`, full `$0.01` balance math proof, `verify_statement_balance_math`, and `audit_ecommerce_product_seo` (**0 LLM tokens**) | **$0** — live right now |
+| **Tax-Season 30-Day Pass (`VFPASS`)** | `Bearer VFPASS-...` | **Unlimited rows**, `.QBO`, `.OFX`, QuickBooks/Xero CSV, zero-retention scanned PDF OCR + unlocks the [24-PDF Browser Annual Batch Merger](https://veriflowstudio.com/) & Chrome/Edge Clippers | **$19 one-time** *(non-recurring, expires in 30 days)* → **[Get 30-Day Pass](https://veriflowstudio.com/pricing)** |
+| **FinDoc API Starter / Pro (`VFAPI`)** | `Bearer VFAPI-...` | **500 docs/mo** (`$15/mo`) or **2,500 docs/mo** (`$39/mo`), unlimited rows, all `.QBO`/`.OFX`/CSV formats & zero-retention Vision OCR fallback | **$15 / mo** or **$39 / mo** → **[Get `VFAPI` Key](https://veriflowstudio.com/pricing#api)** |
+| **Apify Pay-Per-Event** | Apify Token | Serverless pay-per-document Actor & hosted MCP (`$0.02 / doc`, no monthly commitment) | **$0.02 / doc** → **[Run on Apify Store](https://apify.com/veriflow/verified-findoc-api-mcp)** |
+
+> **30-Day Self-Serve Refund Guarantee & Lost Key Recovery**: Instant 24/7 self-serve magic-link refunds at [veriflowstudio.com/refund](https://veriflowstudio.com/refund) and 1-click key resend via **"Lost Key?"** on [veriflowstudio.com](https://veriflowstudio.com/).
 
 ---
 
@@ -53,7 +68,7 @@ Add to `.cursor/mcp.json` in your workspace (or global Cursor MCP settings):
 }
 ```
 
-To unlock Pro formats (`.qbo`, `.ofx`, `quickbooks_csv`, `xero_csv`) and unlimited rows, pass your Bearer key:
+To unlock Pro formats (`.qbo`, `.ofx`, `quickbooks_csv`, `xero_csv`) and unlimited rows, pass your `VFAPI-...`, `VFPASS-...`, or `VFPRO-...` Bearer key:
 
 ```json
 {
@@ -136,9 +151,9 @@ Or via `claude_desktop_config.json` using `mcp-remote`:
 
 ---
 
-## MCP Tools & Schemas
+## MCP Tools, Prompts & Resources
 
-Querying `tools/list` on `https://api.veriflowstudio.com/mcp` exposes three read-only, idempotent financial verification tools:
+Querying `tools/list` on `https://api.veriflowstudio.com/mcp` exposes **four** read-only, idempotent verification tools (plus **3 workflow `prompts`** and **2 reference `resources`**):
 
 ### 1. `parse_and_verify_financial_document` *(Financial Statement & Invoice Parser / `parse_financial_statement`)*
 
@@ -248,6 +263,48 @@ Converts statement text directly into a ready-to-import QuickBooks Web Connect (
 }
 ```
 
+### 4. `audit_ecommerce_product_seo` *(Deterministic Shopify & E-Com Product JSON-LD + Alt-Text Auditor)*
+
+Audits raw product HTML (or fetches a live `https://` product URL) with **0 LLM tokens** to detect:
+- Missing or malformed Schema.org `Product` JSON-LD blocks
+- **Conflicting duplicate `Product` JSON-LD nodes without a shared `@id`** (common when themes and legacy SEO apps both inject snippets)
+- Bare-string `Offer.availability` errors (e.g. `"in stock"` instead of `"https://schema.org/InStock"`)
+- Missing/filename-only image `alt` attributes & suboptimal meta title/description lengths, returning ready-to-paste repaired JSON-LD and Alt-Text fixes.
+
+```json
+{
+  "name": "audit_ecommerce_product_seo",
+  "inputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "url": {
+        "type": "string",
+        "description": "Public https:// e-commerce or Shopify product page URL to fetch and audit."
+      },
+      "html": {
+        "type": "string",
+        "description": "Optional raw HTML source of the product page (for offline / zero-fetch auditing)."
+      },
+      "locale": {
+        "type": "string",
+        "enum": ["en", "zh-TW"]
+      }
+    }
+  }
+}
+```
+
+### Built-in MCP `prompts` & `resources`
+
+- **`prompts/list`**:
+  1. `reconcile_bank_statement_to_qbo` — Step-by-step zero-drift QuickBooks `.QBO` / Xero `.OFX` reconciliation prompt.
+  2. `audit_ocr_ledger_math` — Pre-import balance integrity audit gate for OCR/LLM-extracted transaction JSON.
+  3. `audit_shopify_product_chatgpt_shopping` — ChatGPT Shopping & Google Merchant JSON-LD + Alt-Text audit prompt.
+- **`resources/list`**:
+  1. `veriflow://docs/ledger-formats-and-math-gate` — Supported export formats, `FITID` deduplication rules, and integer-cent invariant specification.
+  2. `veriflow://docs/api-pricing-and-auth` — Free tier limits, Bearer authentication (`VFAPI` / `VFPASS` / `VFPRO`), and zero-retention guarantees.
+
 ---
 
 ## Live `curl` Verification (Zero Auth Required)
@@ -278,17 +335,19 @@ curl -sS -X POST https://api.veriflowstudio.com/mcp \
 
 ---
 
-## Glama MCP Connector & Verified Directory Listings
+## Official VeriFlow Ecosystem & Verified Directory Listings
 
-You can inspect tool schemas, review independent security scores, and test `com.veriflowstudio/verified-findoc-mcp` live in your browser before connecting it to your agent stack:
-
-- **Glama MCP Connector Listing**: [glama.ai/mcp/connectors/com.veriflowstudio/verified-findoc-mcp](https://glama.ai/mcp/connectors/com.veriflowstudio/verified-findoc-mcp)
-  - Browse every tool's input schema, annotations, and connector quality score
-  - Test live JSON-RPC tool calls online using the [Glama MCP Inspector](https://glama.ai/mcp/inspector)
+- **Web 24-PDF Annual Batch Workbench (100% Client-Side RAM)**: [veriflowstudio.com](https://veriflowstudio.com/)
+- **Free E-Com Product URL AI-SEO Checker**: [veriflowstudio.com/ecom-audit](https://veriflowstudio.com/ecom-audit)
+- **Glama MCP Connector Listing (`Grade A`)**: [glama.ai/mcp/connectors/com.veriflowstudio/verified-findoc-mcp](https://glama.ai/mcp/connectors/com.veriflowstudio/verified-findoc-mcp)
 - **Official Model Context Protocol Registry**: [`com.veriflowstudio/verified-findoc-mcp`](https://registry.modelcontextprotocol.io/v0/servers?search=com.veriflowstudio/verified-findoc-mcp)
-- **MCPTRY Independent Security & Quality Audit (`97/100 · Grade A`)**: [mcptry.com/servers/com.veriflowstudio/verified-findoc-mcp](https://mcptry.com/servers/com.veriflowstudio/verified-findoc-mcp)
-- **Apify Store (Pay-Per-Event `$0.02/doc` Actor & Hosted MCP)**: [apify.com/veriflow/verified-findoc-api-mcp](https://apify.com/veriflow/verified-findoc-api-mcp)
-- **Direct API Plans & Bearer Keys (`$15/mo` Starter · `$39/mo` Pro)**: [veriflowstudio.com/pricing#api](https://veriflowstudio.com/pricing#api)
+- **MCPTRY Security & Quality Audit (`97/100 · Grade A`)**: [mcptry.com/servers/com.veriflowstudio/verified-findoc-mcp](https://mcptry.com/servers/com.veriflowstudio/verified-findoc-mcp)
+- **Apify Store (`$0.02/doc` Actor & Hosted MCP)**: [apify.com/veriflow/verified-findoc-api-mcp](https://apify.com/veriflow/verified-findoc-api-mcp)
+- **Google Workspace Marketplace Sheets Add-on (`5.0★`)**: [VeriFlow Doc2Sheet Accounting](https://workspace.google.com/marketplace/app/veriflow_doc2sheet_accounting/897435039562)
+- **Shopify App Store (20 Free Product Fixes)**: [VeriFlow AI SEO & Alt Guard](https://apps.shopify.com/veriflow-ai-seo-alt-guard)
+- **Browser Side-Panel Extensions**:
+  - Statement & Table Clipper: [Chrome Web Store](https://chromewebstore.google.com/detail/veriflow-statement-table/cdmhcpjhobjcchindagnbdecmgoedmid) · [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/acemdkgecgajafkgjpojmkokhklpijgd)
+  - E-Com AI-SEO & Schema Auditor: [Chrome Web Store](https://chromewebstore.google.com/detail/veriflow-e-com-ai-seo-sch/kchhgjcegkabpafjcmmkgocjhcmmphkh) · [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/jgjejcgepijikdgeeokkkabojkhbnlid)
 
 ---
 
