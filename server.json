@@ -3,7 +3,7 @@
   "name": "com.veriflowstudio/verified-findoc-mcp",
   "title": "VeriFlow Verified FinDoc Statement & Invoice Parser",
   "description": "Zero-retention bank statement & invoice parser with cent-level balance math audit & QBO/OFX export.",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "websiteUrl": "https://veriflowstudio.com/pricing#api",
   "icons": [
     {
