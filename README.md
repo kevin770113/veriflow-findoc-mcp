@@ -153,15 +153,15 @@ Or via `claude_desktop_config.json` using `mcp-remote`:
 
 ## MCP Tools, Prompts & Resources
 
-Querying `tools/list` on `https://api.veriflowstudio.com/mcp` exposes **four** read-only, idempotent verification tools (plus **3 workflow `prompts`** and **2 reference `resources`**):
+Querying `tools/list` on `https://api.veriflowstudio.com/mcp` exposes **four** pure financial verification & reconciliation tools with full MCP `outputSchema` definitions (plus **3 workflow `prompts`** and **2 reference `resources`**):
 
-### 1. `parse_and_verify_financial_document` *(Financial Statement & Invoice Parser / `parse_financial_statement`)*
+### 1. `parse_financial_document` *(Single Statement & B2B Invoice Parser — legacy alias `parse_and_verify_financial_document` also supported)*
 
-Deterministically parses extracted PDF bank statement, credit card bill, or invoice text into integer-cent transactions, runs `Opening + Credits - Debits == Closing` + running-balance verification, and optionally emits accounting exports.
+Deterministically parses extracted PDF bank statement, credit card bill, or B2B vendor invoice text into integer-cent JSON transactions, declared opening/closing totals, invoice tax/discount metadata, and a balance reconciliation proof (`Opening + Credits - Debits == Closing` + running-balance walk).
 
 ```json
 {
-  "name": "parse_and_verify_financial_document",
+  "name": "parse_financial_document",
   "inputSchema": {
     "type": "object",
     "additionalProperties": false,
@@ -169,26 +169,17 @@ Deterministically parses extracted PDF bank statement, credit card bill, or invo
     "properties": {
       "statementText": {
         "type": "string",
-        "description": "Extracted plain text from a digital PDF bank statement, credit card bill, or B2B invoice (including line items and optional opening/closing balance lines)."
+        "minLength": 1,
+        "description": "Extracted plain text from a single digital PDF bank statement, credit card statement, or B2B vendor invoice."
       },
       "defaultCurrency": {
         "type": "string",
-        "description": "Optional 3-letter ISO 4217 currency code fallback (e.g., \"USD\", \"EUR\", \"GBP\", \"TWD\"). Defaults to \"USD\"."
+        "pattern": "^[A-Za-z]{3}$",
+        "description": "Optional 3-letter ISO 4217 currency code fallback (defaults to \"USD\")."
       },
-      "exportFormats": {
-        "type": "array",
-        "items": {
-          "type": "string",
-          "enum": [
-            "standard_csv",
-            "sheets_tsv",
-            "qbo",
-            "ofx",
-            "quickbooks_csv",
-            "xero_csv",
-            "json"
-          ]
-        }
+      "accountId": {
+        "type": "string",
+        "description": "Optional masked account label or last-4 digits when redacted from statementText."
       }
     }
   }
@@ -238,9 +229,45 @@ Audits an array of AI- or OCR-extracted transactions against declared opening/cl
 }
 ```
 
-### 3. `export_accounting_ledger` *(Direct `.QBO` / `.OFX` / CSV Exporter)*
+### 3. `merge_statement_batches` *(Multi-Month Statement Consolidation & Cross-File Deduplication)*
 
-Converts statement text directly into a ready-to-import QuickBooks Web Connect (`.QBO` with deterministic `FITID` deduplication), Xero (`.OFX`), QuickBooks Online 4-column CSV, Xero Bank Feed CSV, Standard UTF-8 CSV, or Google Sheets TSV payload paired with its cent-level reconciliation proof.
+Merges 2 to 24 monthly or multi-period bank/card statements chronologically into one annual or quarterly ledger, automatically marking overlapping boundary duplicates across adjacent exports as `excluded: true` while preserving genuine same-day intra-statement charges.
+
+```json
+{
+  "name": "merge_statement_batches",
+  "inputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["statements"],
+    "properties": {
+      "statements": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 24,
+        "items": {
+          "type": "object",
+          "required": ["statementText"],
+          "properties": {
+            "fileName": { "type": "string" },
+            "statementText": { "type": "string", "minLength": 1 }
+          }
+        }
+      },
+      "defaultCurrency": { "type": "string", "pattern": "^[A-Za-z]{3}$" },
+      "exportFormat": {
+        "type": "string",
+        "enum": ["none", "standard_csv", "sheets_tsv", "qbo", "ofx", "quickbooks_csv", "xero_csv"]
+      },
+      "dateFormat": { "type": "string", "enum": ["ISO", "US", "SLASH"] }
+    }
+  }
+}
+```
+
+### 4. `export_accounting_ledger` *(Direct `.QBO` / `.OFX` / CSV Exporter)*
+
+Converts single-statement text directly into a ready-to-import QuickBooks Web Connect (`.QBO` with deterministic `FITID` deduplication), Xero (`.OFX`), QuickBooks Online 4-column CSV, Xero Bank Feed CSV, Standard UTF-8 CSV, or Google Sheets TSV payload paired with its cent-level reconciliation proof.
 
 ```json
 {
@@ -250,7 +277,7 @@ Converts statement text directly into a ready-to-import QuickBooks Web Connect (
     "additionalProperties": false,
     "required": ["statementText", "format"],
     "properties": {
-      "statementText": { "type": "string" },
+      "statementText": { "type": "string", "minLength": 1 },
       "format": {
         "type": "string",
         "enum": ["standard_csv", "sheets_tsv", "qbo", "ofx", "quickbooks_csv", "xero_csv"]
@@ -263,47 +290,17 @@ Converts statement text directly into a ready-to-import QuickBooks Web Connect (
 }
 ```
 
-### 4. `audit_ecommerce_product_seo` *(Deterministic Shopify & E-Com Product JSON-LD + Alt-Text Auditor)*
-
-Audits raw product HTML (or fetches a live `https://` product URL) with **0 LLM tokens** to detect:
-- Missing or malformed Schema.org `Product` JSON-LD blocks
-- **Conflicting duplicate `Product` JSON-LD nodes without a shared `@id`** (common when themes and legacy SEO apps both inject snippets)
-- Bare-string `Offer.availability` errors (e.g. `"in stock"` instead of `"https://schema.org/InStock"`)
-- Missing/filename-only image `alt` attributes & suboptimal meta title/description lengths, returning ready-to-paste repaired JSON-LD and Alt-Text fixes.
-
-```json
-{
-  "name": "audit_ecommerce_product_seo",
-  "inputSchema": {
-    "type": "object",
-    "additionalProperties": false,
-    "properties": {
-      "url": {
-        "type": "string",
-        "description": "Public https:// e-commerce or Shopify product page URL to fetch and audit."
-      },
-      "html": {
-        "type": "string",
-        "description": "Optional raw HTML source of the product page (for offline / zero-fetch auditing)."
-      },
-      "locale": {
-        "type": "string",
-        "enum": ["en", "zh-TW"]
-      }
-    }
-  }
-}
-```
+> **Companion E-Commerce Schema MCP Endpoint**: For deterministic Shopify & e-commerce Schema.org `Product` JSON-LD, duplicate `Product` node, and WCAG Alt-Text auditing (`audit_ecommerce_product_seo`), connect to our dedicated endpoint **`https://api.veriflowstudio.com/mcp-ecom`**.
 
 ### Built-in MCP `prompts` & `resources`
 
 - **`prompts/list`**:
-  1. `reconcile_bank_statement_to_qbo` — Step-by-step zero-drift QuickBooks `.QBO` / Xero `.OFX` reconciliation prompt.
-  2. `audit_ocr_ledger_math` — Pre-import balance integrity audit gate for OCR/LLM-extracted transaction JSON.
-  3. `audit_shopify_product_chatgpt_shopping` — ChatGPT Shopping & Google Merchant JSON-LD + Alt-Text audit prompt.
+  1. `reconcile-bank-statement-to-qbo` — Step-by-step zero-drift QuickBooks `.QBO` / Xero `.OFX` reconciliation prompt.
+  2. `audit-b2b-invoice-math` — Pre-ERP cent-level subtotal, discount, tax, and Total Due verification prompt.
+  3. `consolidate-multi-month-tax-ledger` — Multi-period chronological statement merge & boundary deduplication prompt.
 - **`resources/list`**:
-  1. `veriflow://docs/ledger-formats-and-math-gate` — Supported export formats, `FITID` deduplication rules, and integer-cent invariant specification.
-  2. `veriflow://docs/api-pricing-and-auth` — Free tier limits, Bearer authentication (`VFAPI` / `VFPASS` / `VFPRO`), and zero-retention guarantees.
+  1. `veriflow://docs/quickstart` — Tool selection boundaries (`parse` vs `verify` vs `merge` vs `export`), zero-retention guarantees, and Bearer auth tiers.
+  2. `veriflow://docs/accounting-formats-matrix` — Supported accounting export formats, `FITID` deduplication rules, and free vs Pro format matrix.
 
 ---
 
